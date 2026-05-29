@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spectral Graphing Calculator — Conservation Spectral Visualization Engine</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a0f;--surface:#12121a;--surface2:#1a1a28;--border:#2a2a3a;--text:#e0e0e8;--dim:#888899;--accent:#6c5ce7;--accent2:#a855f7;--red:#ef4444;--green:#22c55e;--blue:#3b82f6;--cyan:#06b6d4;--orange:#f97316;--pink:#ec4899}
+body{background:var(--bg);color:var(--text);font-family:'SF Mono','Fira Code','Cascadia Code',Consolas,monospace;font-size:13px;overflow:hidden;height:100vh}
+.app{display:grid;grid-template-rows:48px 1fr;grid-template-columns:280px 1fr;height:100vh}
+.header{grid-column:1/-1;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:16px}
+.header h1{font-size:15px;font-weight:600;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header .tag{font-size:10px;background:var(--accent);color:white;padding:2px 8px;border-radius:10px;opacity:.7}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;padding:12px}
+.sidebar section{margin-bottom:16px}
+.sidebar h3{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--dim);margin-bottom:8px}
+.sidebar label{display:block;font-size:11px;color:var(--dim);margin:6px 0 3px}
+.sidebar select,.sidebar input,.sidebar textarea{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-family:inherit;font-size:12px;outline:none}
+.sidebar select:focus,.sidebar input:focus,.sidebar textarea:focus{border-color:var(--accent)}
+.sidebar textarea{min-height:100px;resize:vertical;line-height:1.4}
+.sidebar textarea.small{min-height:60px}
+.btn{background:var(--accent);color:white;border:none;border-radius:6px;padding:7px 14px;font-family:inherit;font-size:12px;cursor:pointer;transition:all .2s}
+.btn:hover{opacity:.85;transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn-sm{padding:4px 10px;font-size:11px}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.main{display:grid;grid-template-rows:1fr 1fr;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);overflow:hidden}
+.panel{background:var(--bg);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.panel-header{padding:8px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
+.panel-header h2{font-size:12px;font-weight:500;color:var(--dim)}
+.panel-header .info{font-size:10px;color:var(--accent)}
+.panel-body{flex:1;position:relative;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.overlay{position:absolute;bottom:8px;left:8px;background:rgba(10,10,15,.85);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:11px;pointer-events:none}
+.overlay .val{color:var(--accent);font-weight:600}
+.overlay .label{color:var(--dim);font-size:10px}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.stat{background:var(--surface2);border-radius:4px;padding:4px 6px}
+.stat .s-label{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
+.stat .s-val{font-size:14px;font-weight:600;color:var(--accent)}
+.node-tooltip{position:absolute;background:rgba(10,10,15,.9);border:1px solid var(--accent);border-radius:6px;padding:6px 10px;font-size:11px;pointer-events:none;display:none;z-index:10}
+.modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:100}
+.modal.show{display:flex}
+.modal-content{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;max-width:600px;width:90%;max-height:80vh;overflow-y:auto}
+.modal-content h2{margin-bottom:12px;font-size:16px}
+.checkbox-row{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px;cursor:pointer}
+.checkbox-row input{accent-color:var(--accent)}
+@keyframes pulse{0%,100%{opacity:.6}50%{opacity:1}}
+.pulsing{animation:pulse 2s infinite}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>◆ SPECTRAL GRAPHING CALCULATOR</h1>
+    <span class="tag">CONSERVATION SPECTRAL</span>
+    <span style="flex:1"></span>
+    <span style="font-size:11px;color:var(--dim)">Graph IS the interface</span>
+  </div>
+
+  <div class="sidebar">
+    <section>
+      <h3>Demo Graphs</h3>
+      <select id="demoSelect">
+        <option value="">— Custom —</option>
+        <option value="chromatic" selected>Music Tension (12 chromatic)</option>
+        <option value="agents">Agent Compatibility (5)</option>
+        <option value="protein">Protein Folding (8)</option>
+        <option value="social">Social Network (10)</option>
+      </select>
+    </section>
+
+    <section>
+      <h3>Edge List</h3>
+      <label>Format: node1 node2 [weight]</label>
+      <textarea id="edgeInput" class="small"></textarea>
+    </section>
+
+    <section>
+      <h3>Adjacency Matrix</h3>
+      <label>Comma-separated rows</label>
+      <textarea id="matrixInput"></textarea>
+    </section>
+
+    <section>
+      <h3>Node Labels</h3>
+      <label>Comma-separated names</label>
+      <textarea id="labelInput" class="small"></textarea>
+    </section>
+
+    <section>
+      <h3>Conservation Ratio</h3>
+      <label>Anomaly Threshold</label>
+      <input type="range" id="thresholdSlider" min="0" max="1" step="0.01" value="0.5">
+      <div style="font-size:11px;color:var(--dim);margin-top:2px">CR &lt; <span id="thresholdVal">0.50</span> = anomaly</div>
+    </section>
+
+    <section>
+      <h3>Visualization</h3>
+      <label class="checkbox-row"><input type="checkbox" id="showFiedler" checked> Animate Fiedler vector</label>
+      <label class="checkbox-row"><input type="checkbox" id="showTension" checked> Edge tension colors</label>
+      <label class="checkbox-row"><input type="checkbox" id="showEigvec" checked> Eigenvector node sizes</label>
+    </section>
+
+    <section>
+      <h3>FLUX Composition</h3>
+      <label class="checkbox-row"><input type="checkbox" id="showFlux"> Show FLUX decomposition</label>
+      <div style="margin-top:6px">
+        <button class="btn btn-sm" id="loadFluxA">Load as A</button>
+        <button class="btn btn-sm" id="loadFluxB" style="margin-left:4px">Load as B</button>
+      </div>
+    </section>
+
+    <section>
+      <button class="btn" id="computeBtn" style="width:100%">▶ COMPUTE SPECTRAL ANALYSIS</button>
+    </section>
+
+    <section>
+      <h3>Spectral Stats</h3>
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat"><div class="s-label">Nodes</div><div class="s-val" id="statNodes">0</div></div>
+        <div class="stat"><div class="s-label">Edges</div><div class="s-val" id="statEdges">0</div></div>
+        <div class="stat"><div class="s-label">Spectral Gap</div><div class="s-val" id="statGap">—</div></div>
+        <div class="stat"><div class="s-label">Cons. Ratio</div><div class="s-val" id="statCR">—</div></div>
+        <div class="stat"><div class="s-label">Fiedler λ₂</div><div class="s-val" id="statFiedler">—</div></div>
+        <div class="stat"><div class="s-label">Cheeger h</div><div class="s-val" id="statCheeger">—</div></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="main">
+    <div class="panel">
+      <div class="panel-header"><h2>GRAPH TOPOLOGY</h2><span class="info" id="graphInfo">Laplacian visualization</span></div>
+      <div class="panel-body"><canvas id="graphCanvas"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><h2>EIGENVALUE SPECTRUM</h2><span class="info">Click bar → see eigenvector</span></div>
+      <div class="panel-body"><canvas id="spectrumCanvas"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><h2>CONSERVATION RATIO TRACKER</h2><span class="info" id="crInfo">Time series + anomalies</span></div>
+      <div class="panel-body"><canvas id="crCanvas"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><h2>FIEDLER PARTITION</h2><span class="info">Power iteration animation</span></div>
+      <div class="panel-body"><canvas id="fiedlerCanvas"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="node-tooltip" id="tooltip"></div>
+
+<!-- FLUX Modal -->
+<div class="modal" id="fluxModal">
+  <div class="modal-content">
+    <h2>FLUX Residual Decomposition</h2>
+    <p style="font-size:12px;color:var(--dim);margin-bottom:12px">L_composed − L_A − L_B = FLUX. Load two graphs as A and B, then compose them.</p>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="btn" id="composeBtn">Compose A⊕B</button>
+      <button class="btn btn-outline" id="closeFluxBtn">Close</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div><h3 style="font-size:11px;margin-bottom:4px;color:var(--dim)">L_A</h3><canvas id="fluxLA" width="200" height="200" style="width:100%;border:1px solid var(--border);border-radius:6px"></canvas></div>
+      <div><h3 style="font-size:11px;margin-bottom:4px;color:var(--dim)">L_B</h3><canvas id="fluxLB" width="200" height="200" style="width:100%;border:1px solid var(--border);border-radius:6px"></canvas></div>
+      <div><h3 style="font-size:11px;margin-bottom:4px;color:var(--dim)">L_composed</h3><canvas id="fluxLC" width="200" height="200" style="width:100%;border:1px solid var(--border);border-radius:6px"></canvas></div>
+      <div><h3 style="font-size:11px;margin-bottom:4px;color:var(--dim)">FLUX = L_C − L_A − L_B</h3><canvas id="fluxRes" width="200" height="200" style="width:100%;border:1px solid var(--border);border-radius:6px"></canvas></div>
+    </div>
+    <div id="fluxStats" style="margin-top:12px;font-size:12px"></div>
+  </div>
+</div>
+
+<script>
+// ====================================================================
+// LINEAR ALGEBRA (from moo-spectral.js, adapted)
+// ====================================================================
+function zeros(n){var m=new Array(n);for(var i=0;i<n;i++){m[i]=new Array(n);for(var j=0;j<n;j++)m[i][j]=0}return m}
+function zerosR(n,k){var m=new Array(n);for(var i=0;i<n;i++){m[i]=new Array(k);for(var j=0;j<k;j++)m[i][j]=0}return m}
+function symmetrize(A){var n=A.length,S=zeros(n);for(var i=0;i<n;i++)for(var j=i;j<n;j++){S[i][j]=(A[i][j]+A[j][i])/2;S[j][i]=S[i][j]}return S}
+function matMul(A,B){var m=A.length,n=B[0].length,p=B.length,C=zerosR(m,n);for(var i=0;i<m;i++)for(var j=0;j<n;j++)for(var k=0;k<p;k++)C[i][j]+=A[i][k]*B[k][j];return C}
+function matAdd(A,B){var n=A.length,C=zeros(n);for(var i=0;i<n;i++)for(var j=0;j<n;j++)C[i][j]=A[i][j]+B[i][j];return C}
+function matSub(A,B){var n=A.length,C=zeros(n);for(var i=0;i<n;i++)for(var j=0;j<n;j++)C[i][j]=A[i][j]-B[i][j];return C}
+function degreeVec(W){var n=W.length,d=new Array(n);for(var i=0;i<n;i++){var s=0;for(var j=0;j<n;j++)s+=W[i][j];d[i]=s}return d}
+function laplacian(W){var n=W.length,d=degreeVec(W),L=zeros(n);for(var i=0;i<n;i++)for(var j=0;j<n;j++)L[i][j]=(i===j?d[i]:0)-W[i][j];return L}
+function normLaplacian(W){var n=W.length,d=degreeVec(W),L=zeros(n);for(var i=0;i<n;i++){for(var j=0;j<n;j++){if(i===j)L[i][i]=d[i]>0?1:0;else{var di=Math.sqrt(d[i]),dj=Math.sqrt(d[j]);if(di>0&&dj>0)L[i][j]=-W[i][j]/(di*dj)}}}return L}
+
+function jacobiEigen(A,maxIter){
+  maxIter=maxIter||2000;var n=A.length;
+  var S=zeros(n),V=zeros(n);
+  for(var i=0;i<n;i++){for(var j=0;j<n;j++)S[i][j]=A[i][j];V[i][i]=1}
+  var tol=1e-12;
+  for(var iter=0;iter<maxIter;iter++){
+    var maxVal=0,p=0,q=1;
+    for(var i=0;i<n;i++)for(var j=i+1;j<n;j++)if(Math.abs(S[i][j])>maxVal){maxVal=Math.abs(S[i][j]);p=i;q=j}
+    if(maxVal<tol)break;
+    var app=S[p][p],aqq=S[q][q],apq=S[p][q],theta;
+    if(Math.abs(app-aqq)<1e-15)theta=Math.PI/4;
+    else theta=.5*Math.atan2(2*apq,app-aqq);
+    var c=Math.cos(theta),s=Math.sin(theta);
+    for(var i=0;i<n;i++){if(i===p||i===q)continue;var sip=S[i][p],siq=S[i][q];S[i][p]=c*sip+s*siq;S[p][i]=S[i][p];S[i][q]=-s*sip+c*siq;S[q][i]=S[i][q]}
+    var spp=S[p][p],sqq=S[q][q];S[p][p]=c*c*spp+2*s*c*apq+s*s*sqq;S[q][q]=s*s*spp-2*s*c*apq+c*c*sqq;S[p][q]=0;S[q][p]=0;
+    for(var i=0;i<n;i++){var vip=V[i][p],viq=V[i][q];V[i][p]=c*vip+s*viq;V[i][q]=-s*vip+c*viq}
+  }
+  var evals=new Array(n);for(var i=0;i<n;i++)evals[i]=S[i][i];
+  var idx=new Array(n);for(var i=0;i<n;i++)idx[i]=i;idx.sort(function(a,b){return evals[a]-evals[b]});
+  var se=new Array(n),sv=zeros(n);
+  for(var i=0;i<n;i++){se[i]=evals[idx[i]];for(var j=0;j<n;j++)sv[j][i]=V[j][idx[i]]}
+  return{eigenvalues:se,eigenvectors:sv}
+}
+
+function cheegerConst(W,fiedler){
+  var n=W.length,idx=new Array(n);for(var i=0;i<n;i++)idx[i]=i;
+  idx.sort(function(a,b){return fiedler[a]-fiedler[b]});
+  var td=0;for(var i=0;i<n;i++)for(var j=0;j<n;j++)td+=W[i][j];td/=2;
+  var best=Infinity,vs=0;
+  for(var k=0;k<n-1;k++){
+    vs+=0;for(var j=0;j<n;j++)vs+=W[idx[k]][j];
+    var cut=0;for(var i=0;i<=k;i++)for(var j=k+1;j<n;j++)cut+=W[idx[i]][idx[j]];
+    var vc=td-vs,vm=Math.min(vs,vc);
+    if(vm>0){var h=cut/vm;if(h<best)best=h}
+  }
+  return best===Infinity?0:best
+}
+
+// Conservation ratio: sum of eigenvalues weighted by squared eigenvector components
+function conservationRatio(evals,evecs,n){
+  if(n===undefined)n=evals.length;
+  var cr=0,total=0;
+  for(var i=0;i<n;i++){var w=Math.abs(evecs[0][i]);cr+=evals[i]*w;total+=w}
+  return total>0?cr/total:0
+}
+
+// ====================================================================
+// DEMO DATA
+// ====================================================================
+const DEMOS = {
+  chromatic: {
+    labels: ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],
+    // Tension weights: perfect consonances low, dissonances high
+    edges: [
+      [0,4,0.2],[0,7,0.15],[0,5,0.3],[0,2,0.4],[0,9,0.45],[0,11,0.8],[0,1,0.7],[0,6,0.75],
+      [1,5,0.3],[1,8,0.4],[1,4,0.5],[1,6,0.6],[1,10,0.35],[1,11,0.25],[1,3,0.45],
+      [2,6,0.3],[2,9,0.2],[2,7,0.4],[2,5,0.35],[2,11,0.5],[2,4,0.55],[2,0,0.4],
+      [3,7,0.3],[3,10,0.4],[3,6,0.5],[3,8,0.35],[3,0,0.45],[3,5,0.6],
+      [4,7,0.15],[4,9,0.25],[4,11,0.3],[4,2,0.55],[4,0,0.2],
+      [5,9,0.2],[5,0,0.3],[5,7,0.35],[5,2,0.35],[5,10,0.4],
+      [6,10,0.2],[6,9,0.35],[6,3,0.5],[6,1,0.6],[6,8,0.3],
+      [7,11,0.15],[7,10,0.3],[7,2,0.4],[7,5,0.35],[7,0,0.15],
+      [8,0,0.45],[8,3,0.35],[8,6,0.3],[8,10,0.4],[8,1,0.4],
+      [9,0,0.45],[9,2,0.2],[9,4,0.25],[9,6,0.35],[9,11,0.3],
+      [10,2,0.5],[10,5,0.4],[10,7,0.3],[10,9,0.3],[10,1,0.35],
+      [11,4,0.3],[11,7,0.15],[11,9,0.3],[11,1,0.25],[11,3,0.4]
+    ]
+  },
+  agents: {
+    labels: ['Alpha','Beta','Gamma','Delta','Epsilon'],
+    edges: [
+      [0,1,0.8],[0,2,0.6],[0,3,0.3],[0,4,0.5],
+      [1,2,0.9],[1,3,0.4],[1,4,0.2],
+      [2,3,0.7],[2,4,0.6],
+      [3,4,0.85]
+    ]
+  },
+  protein: {
+    labels: ['N-term','α1','β1','Loop1','α2','β2','Loop2','C-term'],
+    edges: [
+      [0,1,0.9],[1,2,0.7],[2,3,0.4],[3,4,0.5],[4,5,0.8],[5,6,0.3],[6,7,0.9],
+      [0,7,0.6],[1,4,0.5],[2,5,0.7],[3,6,0.4],[0,3,0.2],[4,7,0.3],[1,6,0.1]
+    ]
+  },
+  social: {
+    labels: ['Alice','Bob','Carol','Dave','Eve','Frank','Grace','Hank','Ivy','Jack'],
+    edges: [
+      [0,1,0.9],[0,2,0.7],[0,5,0.3],[0,9,0.2],
+      [1,2,0.8],[1,3,0.6],[1,4,0.4],
+      [2,3,0.5],[2,5,0.7],
+      [3,4,0.9],[3,6,0.3],
+      [4,7,0.8],[4,8,0.5],
+      [5,6,0.6],[5,9,0.7],
+      [6,7,0.4],[6,8,0.5],
+      [7,8,0.9],[7,9,0.3],
+      [8,9,0.6],[0,8,0.2],[1,9,0.3],[3,9,0.4]
+    ]
+  }
+};
+
+// ====================================================================
+// STATE
+// ====================================================================
+let G = null; // current graph data
+let spectral = null; // eigen decomposition
+let positions = []; // node positions for graph viz
+let velocities = [];
+let selectedEigen = 1; // which eigenvalue is selected
+let animFrame = 0;
+let crHistory = []; // conservation ratio time series
+let fluxA = null, fluxB = null; // for FLUX decomposition
+
+// Power iteration state
+let fiedlerIter = null;
+let fiedlerIterStep = 0;
+
+// ====================================================================
+// GRAPH PARSING
+// ====================================================================
+function parseEdges(text, n) {
+  const edges = [];
+  const lines = text.trim().split('\n');
+  for (const line of lines) {
+    const parts = line.trim().split(/[\s,]+/);
+    if (parts.length >= 2) {
+      const a = parseInt(parts[0]), b = parseInt(parts[1]);
+      const w = parts.length > 2 ? parseFloat(parts[2]) : 1;
+      if (!isNaN(a) && !isNaN(b) && !isNaN(w) && a !== b) edges.push([a, b, w]);
+    }
+  }
+  return edges;
+}
+
+function parseMatrix(text) {
+  const lines = text.trim().split('\n');
+  const mat = [];
+  for (const line of lines) {
+    const row = line.trim().split(/[\s,]+/).map(Number);
+    if (row.length > 0 && !row.some(isNaN)) mat.push(row);
+  }
+  return mat;
+}
+
+function matrixToEdges(mat) {
+  const n = mat.length;
+  const edges = [];
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++)
+      if (mat[i][j] !== 0) edges.push([i, j, mat[i][j]]);
+  return edges;
+}
+
+function buildWeightMatrix(n, edges) {
+  const W = zeros(n);
+  for (const [a, b, w] of edges) {
+    W[a][b] += w;
+    W[b][a] += w;
+  }
+  return W;
+}
+
+// ====================================================================
+// FORCE-DIRECTED LAYOUT
+// ====================================================================
+function initPositions(n) {
+  positions = []; velocities = [];
+  for (let i = 0; i < n; i++) {
+    const angle = (2 * Math.PI * i) / n;
+    positions.push({ x: Math.cos(angle) * 0.3, y: Math.sin(angle) * 0.3 });
+    velocities.push({ x: 0, y: 0 });
+  }
+}
+
+function stepLayout(edges, dt) {
+  const n = positions.length;
+  const repulsion = 0.02;
+  const attraction = 0.005;
+  const damping = 0.9;
+
+  // Repulsion
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      let dx = positions[i].x - positions[j].x;
+      let dy = positions[i].y - positions[j].y;
+      let d2 = dx * dx + dy * dy + 0.001;
+      let f = repulsion / d2;
+      let fx = f * dx / Math.sqrt(d2), fy = f * dy / Math.sqrt(d2);
+      velocities[i].x += fx; velocities[i].y += fy;
+      velocities[j].x -= fx; velocities[j].y -= fy;
+    }
+  }
+
+  // Attraction
+  for (const [a, b, w] of edges) {
+    let dx = positions[b].x - positions[a].x;
+    let dy = positions[b].y - positions[a].y;
+    let d = Math.sqrt(dx * dx + dy * dy + 0.001);
+    let f = attraction * d * w;
+    velocities[a].x += f * dx / d; velocities[a].y += f * dy / d;
+    velocities[b].x -= f * dx / d; velocities[b].y -= f * dy / d;
+  }
+
+  // Centering
+  let cx = 0, cy = 0;
+  for (let i = 0; i < n; i++) { cx += positions[i].x; cy += positions[i].y; }
+  cx /= n; cy /= n;
+  for (let i = 0; i < n; i++) { velocities[i].x -= cx * 0.01; velocities[i].y -= cy * 0.01; }
+
+  for (let i = 0; i < n; i++) {
+    velocities[i].x *= damping; velocities[i].y *= damping;
+    positions[i].x += velocities[i].x * dt;
+    positions[i].y += velocities[i].y * dt;
+    // Clamp
+    const mag = Math.sqrt(positions[i].x * positions[i].x + positions[i].y * positions[i].y);
+    if (mag > 1) { positions[i].x /= mag; positions[i].y /= mag; }
+  }
+}
+
+// ====================================================================
+// CANVAS SETUP
+// ====================================================================
+function setupCanvas(id) {
+  const canvas = document.getElementById(id);
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = rect.height + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return { canvas, ctx, w: rect.width, h: rect.height };
+}
+
+function resizeAll() {
+  setupCanvas('graphCanvas');
+  setupCanvas('spectrumCanvas');
+  setupCanvas('crCanvas');
+  setupCanvas('fiedlerCanvas');
+}
+
+// ====================================================================
+// RENDER: GRAPH
+// ====================================================================
+function drawGraph() {
+  if (!G) return;
+  const { ctx, w, h } = setupCanvas('graphCanvas');
+  const showFiedler = document.getElementById('showFiedler').checked;
+  const showTension = document.getElementById('showTension').checked;
+  const showEigvec = document.getElementById('showEigvec').checked;
+
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(0, 0, w, h);
+
+  stepLayout(G.edges, 1);
+
+  const cx = w / 2, cy = h / 2;
+  const scale = Math.min(w, h) * 0.35;
+  const fiedler = spectral ? spectral.eigenvectors.map(row => row[1]) : null;
+  const fiedlerMax = fiedler ? Math.max(...fiedler.map(Math.abs), 0.001) : 1;
+  const pulse = showFiedler ? Math.sin(animFrame * 0.05) * 0.5 + 0.5 : 0;
+
+  // Draw edges
+  for (const [a, b, wt] of G.edges) {
+    const x1 = cx + positions[a].x * scale, y1 = cy + positions[a].y * scale;
+    const x2 = cx + positions[b].x * scale, y2 = cy + positions[b].y * scale;
+
+    if (showTension) {
+      // Color by weight: blue(low) → red(high)
+      const t = Math.min(wt / 1, 1);
+      const r = Math.floor(59 + t * 180);
+      const g = Math.floor(130 - t * 100);
+      const b2 = Math.floor(246 - t * 200);
+      ctx.strokeStyle = `rgba(${r},${g},${b2},0.5)`;
+    } else {
+      ctx.strokeStyle = 'rgba(100,100,140,0.3)';
+    }
+    ctx.lineWidth = 1 + wt * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  // Draw nodes
+  for (let i = 0; i < G.n; i++) {
+    const x = cx + positions[i].x * scale;
+    const y = cy + positions[i].y * scale;
+
+    let radius = 8;
+    if (showEigvec && spectral && selectedEigen < spectral.eigenvalues.length) {
+      const comp = Math.abs(spectral.eigenvectors[i][selectedEigen]);
+      radius = 6 + comp * 20;
+    }
+
+    let color = '#6c5ce7';
+    if (showFiedler && fiedler) {
+      const fv = fiedler[i] / fiedlerMax;
+      if (fv > 0) {
+        const alpha = 0.5 + fv * 0.5 + pulse * fv * 0.3;
+        color = `rgba(99,102,241,${Math.min(alpha, 1)})`;
+      } else {
+        const alpha = 0.5 + Math.abs(fv) * 0.5 + pulse * Math.abs(fv) * 0.3;
+        color = `rgba(239,68,68,${Math.min(alpha, 1)})`;
+      }
+    }
+
+    // Glow
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Label
+    ctx.fillStyle = '#e0e0e8';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(G.labels[i] || ('N' + i), x, y + radius + 12);
+  }
+}
+
+// ====================================================================
+// RENDER: SPECTRUM
+// ====================================================================
+function drawSpectrum() {
+  if (!spectral) return;
+  const { ctx, w, h } = setupCanvas('spectrumCanvas');
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(0, 0, w, h);
+
+  const evals = spectral.eigenvalues;
+  const n = evals.length;
+  const pad = 40;
+  const barW = Math.max(8, (w - pad * 2) / n - 4);
+  const gap = (w - pad * 2 - barW * n) / (n + 1);
+  const maxEval = Math.max(...evals.map(Math.abs), 0.001);
+  const plotH = h - pad * 2;
+
+  // Zero line
+  const zeroY = pad + plotH * 0.1;
+  ctx.strokeStyle = '#2a2a3a';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad, zeroY);
+  ctx.lineTo(w - pad, zeroY);
+  ctx.stroke();
+
+  // Spectral gap
+  let gapIdx = -1, gapSize = 0;
+  for (let i = 1; i < n - 1; i++) {
+    const g = evals[i + 1] - evals[i];
+    if (g > gapSize) { gapSize = g; gapIdx = i; }
+  }
+
+  for (let i = 0; i < n; i++) {
+    const x = pad + gap + i * (barW + gap);
+    const val = evals[i];
+    const barH = (Math.abs(val) / maxEval) * plotH * 0.8;
+
+    let color;
+    if (i === 0) color = '#22c55e';
+    else if (i === 1) color = '#6c5ce7';
+    else if (i === selectedEigen) color = '#f97316';
+    else color = '#3b82f6';
+
+    // Highlight spectral gap
+    if (i === gapIdx) {
+      ctx.fillStyle = 'rgba(168,85,247,0.1)';
+      ctx.fillRect(x - 2, pad, barW + gap + 4, plotH);
+    }
+
+    const y = zeroY + 4;
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 8;
+    ctx.fillRect(x, y, barW, barH);
+    ctx.shadowBlur = 0;
+
+    // Label
+    ctx.fillStyle = '#888899';
+    ctx.font = '9px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('λ' + (i + 1), x + barW / 2, y + barH + 14);
+    ctx.fillStyle = '#e0e0e8';
+    ctx.fillText(val.toFixed(2), x + barW / 2, y - 4);
+  }
+
+  // Spectral gap annotation
+  if (gapIdx >= 0) {
+    ctx.fillStyle = '#a855f7';
+    ctx.font = '10px monospace';
+    const gapX = pad + gap + gapIdx * (barW + gap) + barW;
+    ctx.fillText('spectral gap = ' + gapSize.toFixed(3), gapX + 10, pad + 14);
+    ctx.strokeStyle = '#a855f7';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(gapX + gap / 2, pad + 18);
+    ctx.lineTo(gapX + gap / 2, pad + plotH);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+// ====================================================================
+// RENDER: CONSERVATION RATIO
+// ====================================================================
+function drawCR() {
+  const { ctx, w, h } = setupCanvas('crCanvas');
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(0, 0, w, h);
+
+  const pad = 40;
+  const plotW = w - pad * 2, plotH = h - pad * 2;
+
+  // Grid
+  ctx.strokeStyle = '#1a1a28';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) {
+    const y = pad + (plotH / 5) * i;
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+  }
+
+  if (crHistory.length === 0) {
+    ctx.fillStyle = '#888899';
+    ctx.font = '12px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('Conservation ratio will appear here', w / 2, h / 2);
+    ctx.fillText('Click COMPUTE to start tracking', w / 2, h / 2 + 18);
+    return;
+  }
+
+  const threshold = parseFloat(document.getElementById('thresholdSlider').value);
+  const maxCR = Math.max(...crHistory.map(d => d.value), 1);
+
+  // Threshold line
+  const threshY = pad + plotH * (1 - threshold / maxCR);
+  ctx.strokeStyle = 'rgba(239,68,68,0.4)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath(); ctx.moveTo(pad, threshY); ctx.lineTo(w - pad, threshY); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#ef4444';
+  ctx.font = '9px monospace';
+  ctx.fillText('threshold=' + threshold.toFixed(2), w - pad - 70, threshY - 4);
+
+  // Plot line
+  ctx.strokeStyle = '#6c5ce7';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < crHistory.length; i++) {
+    const x = pad + (i / Math.max(crHistory.length - 1, 1)) * plotW;
+    const y = pad + plotH * (1 - crHistory[i].value / maxCR);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Anomaly dots
+  for (let i = 0; i < crHistory.length; i++) {
+    if (crHistory[i].value < threshold) {
+      const x = pad + (i / Math.max(crHistory.length - 1, 1)) * plotW;
+      const y = pad + plotH * (1 - crHistory[i].value / maxCR);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Current value
+  if (crHistory.length > 0) {
+    const last = crHistory[crHistory.length - 1];
+    ctx.fillStyle = '#e0e0e8';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('CR = ' + last.value.toFixed(4), pad + 8, pad + 14);
+  }
+}
+
+// ====================================================================
+// RENDER: FIEDLER PARTITION
+// ====================================================================
+function drawFiedler() {
+  if (!spectral || !G) return;
+  const { ctx, w, h } = setupCanvas('fiedlerCanvas');
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(0, 0, w, h);
+
+  const n = G.n;
+  const fiedler = spectral.eigenvectors.map(row => row[1]);
+  const fMax = Math.max(...fiedler.map(Math.abs), 0.001);
+
+  // Power iteration animation vector
+  let displayVec;
+  if (fiedlerIter) {
+    const t = Math.min(fiedlerIterStep / 60, 1);
+    displayVec = fiedler.map((v, i) => v * t + (fiedlerIter[i] || 0) * (1 - t));
+  } else {
+    displayVec = fiedler;
+  }
+
+  const pad = 40;
+  const plotW = w - pad * 2;
+  const midY = h / 2;
+
+  // 1D line
+  ctx.strokeStyle = '#2a2a3a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(pad, midY);
+  ctx.lineTo(w - pad, midY);
+  ctx.stroke();
+
+  // Zero divider
+  const zeroX = w / 2;
+  ctx.strokeStyle = '#888899';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(zeroX, pad);
+  ctx.lineTo(zeroX, h - pad);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = '#6c5ce7';
+  ctx.font = '10px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('Team A (+)', pad + 40, pad);
+  ctx.fillStyle = '#ef4444';
+  ctx.fillText('Team B (−)', w - pad - 40, pad);
+
+  // Sort by display vector
+  const sorted = displayVec.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+  const spacing = plotW / (n + 1);
+
+  for (let j = 0; j < sorted.length; j++) {
+    const { v, i: idx } = sorted[j];
+    const x = pad + (j + 1) * spacing;
+    const yOff = v / fMax * 40;
+    const radius = 6 + Math.abs(v / fMax) * 10;
+
+    const isPos = v >= 0;
+    const color = isPos ? '#6c5ce7' : '#ef4444';
+
+    // Connection to line
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.3;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, midY);
+    ctx.lineTo(x, midY - yOff);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Node
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(x, midY - yOff, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Label
+    ctx.fillStyle = '#e0e0e8';
+    ctx.font = '9px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(G.labels[idx] || 'N' + idx, x, midY - yOff + radius + 12);
+    ctx.fillStyle = '#888899';
+    ctx.fillText(v.toFixed(2), x, midY - yOff - radius - 4);
+  }
+
+  // Iteration counter
+  if (fiedlerIter) {
+    ctx.fillStyle = '#a855f7';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('Power iter step ' + fiedlerIterStep, w - pad, h - 10);
+  }
+}
+
+// ====================================================================
+// HEATMAP RENDERER
+// ====================================================================
+function drawHeatmap(canvasId, matrix, title) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const n = matrix.length;
+  if (n === 0) return;
+
+  const pad = 30;
+  const cellW = (w - pad) / n, cellH = (h - pad) / n;
+
+  let maxVal = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) maxVal = Math.max(maxVal, Math.abs(matrix[i][j]));
+  if (maxVal === 0) maxVal = 1;
+
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const v = matrix[i][j] / maxVal;
+      const abs = Math.abs(v);
+      if (v > 0) ctx.fillStyle = `rgba(99,102,241,${abs})`;
+      else if (v < 0) ctx.fillStyle = `rgba(239,68,68,${abs})`;
+      else ctx.fillStyle = '#0a0a0f';
+      ctx.fillRect(pad + j * cellW, 10 + i * cellH, cellW - 1, cellH - 1);
+    }
+  }
+
+  ctx.fillStyle = '#888899';
+  ctx.font = '9px monospace';
+  ctx.fillText(title || '', 4, h - 4);
+}
+
+// ====================================================================
+// MAIN COMPUTATION
+// ====================================================================
+function compute() {
+  const demoKey = document.getElementById('demoSelect').value;
+  let edges, labels, n;
+
+  if (demoKey && DEMOS[demoKey]) {
+    const demo = DEMOS[demoKey];
+    labels = demo.labels.slice();
+    edges = demo.edges.map(e => [...e]);
+    n = labels.length;
+    // Update UI
+    document.getElementById('labelInput').value = labels.join(', ');
+    document.getElementById('edgeInput').value = edges.map(e => e.join(' ')).join('\n');
+    document.getElementById('matrixInput').value = '';
+  } else {
+    // Parse from input
+    labels = document.getElementById('labelInput').value.trim().split(',').map(s => s.trim()).filter(Boolean);
+    const matrixText = document.getElementById('matrixInput').value.trim();
+    const edgeText = document.getElementById('edgeInput').value.trim();
+
+    if (matrixText) {
+      const mat = parseMatrix(matrixText);
+      if (mat.length === 0) return;
+      n = mat.length;
+      edges = matrixToEdges(mat);
+      if (labels.length === 0) labels = Array.from({length: n}, (_, i) => 'N' + i);
+    } else if (edgeText) {
+      edges = parseEdges(edgeText, 100);
+      if (edges.length === 0) return;
+      const nodeSet = new Set();
+      for (const [a, b] of edges) { nodeSet.add(a); nodeSet.add(b); }
+      n = Math.max(...nodeSet) + 1;
+      if (labels.length === 0) labels = Array.from({length: n}, (_, i) => 'N' + i);
+    } else {
+      return;
+    }
+  }
+
+  const W = buildWeightMatrix(n, edges);
+  const L = laplacian(W);
+  const eigen = jacobiEigen(L, n * n * 20);
+  const fiedler = eigen.eigenvectors.map(row => row[1]);
+  const cheeger = cheegerConst(W, fiedler);
+  const spectralGap = eigen.eigenvalues.length > 1 ? eigen.eigenvalues[1] : 0;
+
+  // Conservation ratio: for each subgraph composition
+  const cr = conservationRatio(eigen.eigenvalues, eigen.eigenvectors, n);
+
+  G = { n, edges, labels, W, L };
+  spectral = eigen;
+  selectedEigen = 1;
+
+  // Initialize layout
+  initPositions(n);
+
+  // CR history: simulate perturbations
+  crHistory = [];
+  for (let t = 0; t < 50; t++) {
+    // Perturb weights slightly
+    const pW = zeros(n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) pW[i][j] = W[i][j] * (0.8 + Math.random() * 0.4);
+    const pL = laplacian(pW);
+    const pE = jacobiEigen(pL, n * n * 5);
+    crHistory.push({ value: conservationRatio(pE.eigenvalues, pE.eigenvectors, n), time: t });
+  }
+
+  // Power iteration animation
+  fiedlerIter = new Array(n).fill(0).map(() => Math.random() - 0.5);
+  fiedlerIterStep = 0;
+
+  // Update stats
+  document.getElementById('statNodes').textContent = n;
+  document.getElementById('statEdges').textContent = edges.length;
+  document.getElementById('statGap').textContent = spectralGap.toFixed(4);
+  document.getElementById('statCR').textContent = cr.toFixed(4);
+  document.getElementById('statFiedler').textContent = spectralGap.toFixed(4);
+  document.getElementById('statCheeger').textContent = cheeger.toFixed(4);
+}
+
+// ====================================================================
+// FLUX DECOMPOSITION
+// ====================================================================
+function composeFlux() {
+  if (!fluxA || !fluxB) return;
+
+  const n = Math.max(fluxA.n, fluxB.n);
+  const WA = buildWeightMatrix(n, fluxA.edges);
+  const WB = buildWeightMatrix(n, fluxB.edges);
+  const LA = laplacian(WA);
+  const LB = laplacian(WB);
+
+  // Composed: element-wise max of weights (union)
+  const WC = zeros(n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) WC[i][j] = Math.max(WA[i][j], WB[i][j]);
+  const LC = laplacian(WC);
+
+  const FLUX = matSub(LC, matAdd(LA, LB));
+
+  drawHeatmap('fluxLA', LA, 'L_A');
+  drawHeatmap('fluxLB', LB, 'L_B');
+  drawHeatmap('fluxLC', LC, 'L_composed');
+  drawHeatmap('fluxRes', FLUX, 'FLUX');
+
+  // FLUX eigenvalue display
+  const fluxEigen = jacobiEigen(FLUX, n * n * 10);
+  const stats = document.getElementById('fluxStats');
+  stats.innerHTML = '<strong>FLUX Eigenvalues:</strong> ' + fluxEigen.eigenvalues.map(v => v.toFixed(4)).join(', ') +
+    '<br><strong>Conservation:</strong> ' + conservationRatio(fluxEigen.eigenvalues, fluxEigen.eigenvectors, n).toFixed(4) +
+    '<br><strong>‖FLUX‖_F:</strong> ' + FLUX.flat().reduce((s, v) => s + v * v, 0).toFixed(4);
+}
+
+// ====================================================================
+// SPECTRUM CLICK HANDLER
+// ====================================================================
+document.getElementById('spectrumCanvas').addEventListener('click', function(e) {
+  if (!spectral) return;
+  const rect = this.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const w = rect.width;
+  const pad = 40;
+  const n = spectral.eigenvalues.length;
+  const barW = Math.max(8, (w - pad * 2) / n - 4);
+  const gap = (w - pad * 2 - barW * n) / (n + 1);
+
+  for (let i = 0; i < n; i++) {
+    const bx = pad + gap + i * (barW + gap);
+    if (x >= bx && x <= bx + barW) {
+      selectedEigen = i;
+      return;
+    }
+  }
+});
+
+// ====================================================================
+// EVENT HANDLERS
+// ====================================================================
+document.getElementById('computeBtn').addEventListener('click', compute);
+document.getElementById('demoSelect').addEventListener('change', compute);
+document.getElementById('thresholdSlider').addEventListener('input', function() {
+  document.getElementById('thresholdVal').textContent = parseFloat(this.value).toFixed(2);
+});
+
+document.getElementById('loadFluxA').addEventListener('click', function() {
+  if (G) { fluxA = { n: G.n, edges: G.edges.map(e => [...e]) }; this.textContent = '✓ A loaded'; }
+});
+document.getElementById('loadFluxB').addEventListener('click', function() {
+  if (G) { fluxB = { n: G.n, edges: G.edges.map(e => [...e]) }; this.textContent = '✓ B loaded'; }
+});
+document.getElementById('showFlux').addEventListener('change', function() {
+  document.getElementById('fluxModal').classList.toggle('show', this.checked);
+  if (this.checked) composeFlux();
+});
+document.getElementById('composeBtn').addEventListener('click', composeFlux);
+document.getElementById('closeFluxBtn').addEventListener('click', function() {
+  document.getElementById('showFlux').checked = false;
+  document.getElementById('fluxModal').classList.remove('show');
+});
+
+window.addEventListener('resize', resizeAll);
+
+// ====================================================================
+// ANIMATION LOOP
+// ====================================================================
+function animate() {
+  animFrame++;
+  drawGraph();
+  drawSpectrum();
+  drawCR();
+
+  // Power iteration stepping
+  if (fiedlerIter && fiedlerIterStep < 60) {
+    fiedlerIterStep++;
+    // One power iteration step
+    if (G && spectral && fiedlerIterStep % 3 === 0) {
+      const n = G.n;
+      const L = G.L;
+      // Multiply: v = L * v
+      const newV = new Array(n);
+      for (let i = 0; i < n; i++) {
+        newV[i] = 0;
+        for (let j = 0; j < n; j++) newV[i] += L[i][j] * fiedlerIter[j];
+      }
+      // Normalize
+      let mag = 0;
+      for (let i = 0; i < n; i++) mag += newV[i] * newV[i];
+      mag = Math.sqrt(mag) || 1;
+      for (let i = 0; i < n; i++) fiedlerIter[i] = newV[i] / mag;
+    }
+  }
+  drawFiedler();
+
+  requestAnimationFrame(animate);
+}
+
+// ====================================================================
+// INIT
+// ====================================================================
+resizeAll();
+compute();
+animate();
+</script>
+</body>
+</html>
